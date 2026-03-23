@@ -1,0 +1,11 @@
+[package]
+name = "observeclaw-vm"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+kvm-ioctls = "0.17"
+anyhow = "1"
+libc = "0.2.183"
+kvm-bindings = "0.8.2"
+elf = "0.8"
