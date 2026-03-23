@@ -33,7 +33,7 @@ const VIRTIO_BLK_T_OUT: u32 = 1; // write
 
 // Virtio descriptor flags
 const VRING_DESC_F_NEXT: u16 = 1;
-const VRING_DESC_F_WRITE: u16 = 2;
+// const VRING_DESC_F_WRITE: u16 = 2;
 
 // MMIO base address — must not overlap with guest RAM (128MB = 0x8000000)
 pub const VIRTIO_MMIO_BASE: u64 = 0xD0000000;

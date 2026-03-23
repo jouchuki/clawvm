@@ -19,9 +19,10 @@ fn main() -> Result<()> {
     let vm = kvm.create_vm()?;
     println!("VM created.");
 
-    // Create irqchip for interrupt delivery (must be before vCPU creation)
+    // Create irqchip + PIT (must be before vCPU creation)
     vm.create_irq_chip()?;
-    println!("IRQ chip created.");
+    vm.create_pit2(kvm_bindings::kvm_pit_config::default())?;
+    println!("IRQ chip + PIT created.");
 
     let mut vcpu = vm.create_vcpu(0)?;
     println!("vCPU created.");

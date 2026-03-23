@@ -4,7 +4,7 @@ use anyhow::{Ok, Result};
 use libc;
 
 
-pub const MEM_SIZE: usize = 128 * 1024 * 1024; // 128 bytes * 1024 for kb * 1024 for mb
+pub const MEM_SIZE: usize = 4096 * 1024 * 1024; // 128 bytes * 1024 for kb * 1024 for mb
 
 
 pub fn setup_memory(vm: &kvm_ioctls::VmFd) -> Result<*mut libc::c_void> {
@@ -35,7 +35,7 @@ pub fn setup_memory(vm: &kvm_ioctls::VmFd) -> Result<*mut libc::c_void> {
         if guest_mem == libc::MAP_FAILED {
             anyhow::bail!("mmap failed"); // create an error and return
         } else {
-            println!("128 Mb RAM allocated at: {:?}", guest_mem);
+            println!("512 Mb RAM allocated at: {:?}", guest_mem);
         }
 
         let mem_region = kvm_userspace_memory_region {
