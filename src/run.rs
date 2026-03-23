@@ -1,10 +1,18 @@
-use kvm_ioctls::{VcpuExit, VcpuFd};
+use kvm_ioctls::{VcpuExit, VcpuFd, VmFd};
 use anyhow::Result;
 use std::io::Write;
 
-pub fn run_vcpu(vcpu: &mut VcpuFd) -> Result<()> {
+use crate::virtio_blk::{self, VirtioBlk, VIRTIO_MMIO_BASE, VIRTIO_MMIO_SIZE, VIRTIO_IRQ};
+
+pub fn run_vcpu(
+    vcpu: &mut VcpuFd,
+    vm: &VmFd,
+    guest_mem: *mut libc::c_void,
+    mut blk: VirtioBlk,
+) -> Result<()> {
     let mut pit_counter: u16 = 0xFFFF;
     let mut pit_gate: bool = false;
+    let mem = guest_mem as *mut u8;
 
     loop {
         let exit = vcpu.run()?;
@@ -17,7 +25,6 @@ pub fn run_vcpu(vcpu: &mut VcpuFd) -> Result<()> {
             VcpuExit::IoOut(port, data) => {
                 match port {
                     0x3f8 => {
-                        // Serial port — print character
                         let ch = data[0] as char;
                         print!("{}", ch);
                         if ch == '\n' {
@@ -25,7 +32,6 @@ pub fn run_vcpu(vcpu: &mut VcpuFd) -> Result<()> {
                         }
                     }
                     0x42 => {
-                        // PIT channel 2 data — load counter
                         pit_counter = 0xFFFF;
                     }
                     _ => {}
@@ -34,21 +40,39 @@ pub fn run_vcpu(vcpu: &mut VcpuFd) -> Result<()> {
             VcpuExit::IoIn(port, data) => {
                 match port {
                     0x42 => {
-                        // PIT channel 2 — return decrementing counter byte
                         data[0] = (pit_counter & 0xFF) as u8;
                         pit_counter = pit_counter.wrapping_sub(0x100);
                     }
                     0x61 => {
-                        // PIT gate — toggle bit 5 (OUT2) to signal counter rollover
                         pit_gate = !pit_gate;
                         data[0] = if pit_gate { 0x20 } else { 0x00 };
                     }
                     0x3fd => {
-                        // Serial line status: TX ready + TX empty
                         data[0] = 0x60;
                     }
                     _ => {
                         data[0] = 0;
+                    }
+                }
+            }
+            VcpuExit::MmioRead(addr, data) => {
+                if addr >= VIRTIO_MMIO_BASE && addr < VIRTIO_MMIO_BASE + VIRTIO_MMIO_SIZE {
+                    blk.mmio_read(addr - VIRTIO_MMIO_BASE, data);
+                }
+            }
+            VcpuExit::MmioWrite(addr, data) => {
+                if addr >= VIRTIO_MMIO_BASE && addr < VIRTIO_MMIO_BASE + VIRTIO_MMIO_SIZE {
+                    let offset = addr - VIRTIO_MMIO_BASE;
+                    blk.mmio_write(offset, data);
+
+                    // If guest wrote to QueueNotify, process pending IO
+                    if offset == 0x050 {
+                        blk.process_queue(mem);
+                        // Inject interrupt to notify guest of completion
+                        if blk.has_interrupt() {
+                            vm.set_irq_line(VIRTIO_IRQ, true)?;
+                            vm.set_irq_line(VIRTIO_IRQ, false)?;
+                        }
                     }
                 }
             }

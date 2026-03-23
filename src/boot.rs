@@ -1,7 +1,9 @@
 pub const BOOT_PARAMS_ADDR: u64 = 0x7000;
 const CMDLINE_ADDR: u64 = 0x20000;
-const CMDLINE: &str = "console=ttyS0 earlyprintk=serial reboot=k panic=1 pci=off noapic nolapic tsc=reliable no_timer_check lpj=1000000 nohz=off\0";
-
+const CMDLINE: &str = "console=ttyS0 reboot=k panic=1 pci=off noapic nolapic \
+                       tsc=reliable no_timer_check lpj=1000000 nohz=off \
+                       virtio_mmio.device=512@0xd0000000:5 root=/dev/vda rw\0";
+                       
 // Page table addresses in guest physical memory
 pub const PML4_ADDR: u64 = 0x9000;
 const PDPT_LOW: u64 = 0xA000;

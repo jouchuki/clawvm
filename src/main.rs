@@ -1,5 +1,5 @@
 use kvm_ioctls::Kvm;
-use anyhow::{Result};
+use anyhow::Result;
 
 use crate::memory_alloc::MEM_SIZE;
 
@@ -8,18 +8,25 @@ mod vcpu_regs_setup;
 mod run;
 mod kernel;
 mod boot;
+mod virtio_blk;
 
 const KERNEL_PATH: &str = "/home/jouchuki2/hobby/observeclaw-platform/observeclaw-vm/vmlinux";
+const ROOTFS_PATH: &str = "/home/jouchuki2/hobby/observeclaw-platform/observeclaw-vm/rootfs.ext4";
 
 fn main() -> Result<()> {
     let kvm = Kvm::new()?;
     println!("KVM opened. API version: {}", kvm.get_api_version());
     let vm = kvm.create_vm()?;
     println!("VM created.");
-    let mut vcpu= vm.create_vcpu(0)?;
+
+    // Create irqchip for interrupt delivery (must be before vCPU creation)
+    vm.create_irq_chip()?;
+    println!("IRQ chip created.");
+
+    let mut vcpu = vm.create_vcpu(0)?;
     println!("vCPU created.");
 
-    // Configure CPUID — tell the vCPU what features the host CPU supports
+    // Configure CPUID
     let supported_cpuid = kvm.get_supported_cpuid(kvm_bindings::KVM_MAX_CPUID_ENTRIES)?;
     vcpu.set_cpuid2(&supported_cpuid)?;
     println!("CPUID configured.");
@@ -34,7 +41,9 @@ fn main() -> Result<()> {
 
     vcpu_regs_setup::setup_registers(&vcpu, entrypoint)?;
 
-    run::run_vcpu(&mut vcpu)?;
+    let blk = virtio_blk::VirtioBlk::new(ROOTFS_PATH)?;
+
+    run::run_vcpu(&mut vcpu, &vm, guest_mem, blk)?;
 
     Ok(())
 }
